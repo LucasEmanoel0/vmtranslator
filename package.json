@@ -1,0 +1,17 @@
+{
+  "name": "vmtranslator",
+  "version": "0.1.0",
+  "description": "Tradutor da linguagem VM do Nand2Tetris para Assembly Hack (Projects 07 e 08)",
+  "type": "module",
+  "bin": {
+    "vmtranslator": "src/main/main.js"
+  },
+  "scripts": {
+    "start": "node src/main/main.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

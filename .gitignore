@@ -1,0 +1,8 @@
+node_modules/
+*.asm
+!test/fixtures/**/*.asm
+*.out
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

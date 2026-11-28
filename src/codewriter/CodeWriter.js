@@ -22,6 +22,7 @@ export class CodeWriter {
     // Função VM sendo traduzida agora: prefixo dos rótulos (f$LOOP) e dos
     // endereços de retorno (f$ret.i). Atualizada em writeFunction.
     this.currentFunction = '';
+    this.returnCount = 0; // contador dos rótulos de retorno (f$ret.i)
   }
 
   setFileName(vmFilePath) {
@@ -63,6 +64,34 @@ export class CodeWriter {
     for (let i = 0; i < nVars; i++) {
       this.#emit('@SP', 'A=M', 'M=0', '@SP', 'M=M+1');
     }
+  }
+
+  // call f nArgs:
+  //   push retAddr              rótulo único: chamador$ret.i
+  //   push LCL, ARG, THIS, THAT salva o estado de quem chamou
+  //   ARG = SP - 5 - nArgs      ARG passa a apontar para o argument 0 de f
+  //   LCL = SP                  os locais de f começam aqui
+  //   goto f
+  //   (retAddr)                 o return volta para cá
+  writeCall(functionName, nArgs) {
+    if (!functionName) throw new Error('call precisa de um nome de função');
+    if (!Number.isInteger(nArgs) || nArgs < 0) {
+      throw new Error(`call ${functionName}: nArgs inválido (${nArgs})`);
+    }
+    const caller = this.currentFunction || 'Bootstrap';
+    const returnLabel = `${caller}$ret.${this.returnCount++}`;
+
+    this.#comment(`call ${functionName} ${nArgs}`);
+    this.#emit(`@${returnLabel}`, 'D=A');
+    this.#pushD();
+    for (const pointer of ['LCL', 'ARG', 'THIS', 'THAT']) {
+      this.#emit(`@${pointer}`, 'D=M');
+      this.#pushD();
+    }
+    this.#emit('@SP', 'D=M', `@${5 + nArgs}`, 'D=D-A', '@ARG', 'M=D'); // ARG = SP-5-nArgs
+    this.#emit('@SP', 'D=M', '@LCL', 'M=D');                            // LCL = SP
+    this.#emit(`@${functionName}`, '0;JMP');
+    this.#emit(`(${returnLabel})`);
   }
 
   // return:

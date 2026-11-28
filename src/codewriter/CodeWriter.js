@@ -19,7 +19,10 @@ export class CodeWriter {
     this.lines = [];
     this.fileName = '';
     this.labelCount = 0;
+    // Função VM sendo traduzida agora: prefixo dos rótulos (f$LOOP) e dos
+    // endereços de retorno (f$ret.i). Atualizada em writeFunction.
     this.currentFunction = '';
+    this.returnCount = 0; // contador dos rótulos de retorno (f$ret.i)
   }
 
   setFileName(vmFilePath) {
@@ -61,6 +64,71 @@ export class CodeWriter {
     this.#comment(`if-goto ${label}`);
     this.#popIntoD();
     this.#emit(`@${this.#scopedLabel(label)}`, 'D;JNE');
+  }
+
+  // function f nVars:
+  //   (f)              rótulo de entrada, para onde o call salta
+  //   push 0 (nVars×)  aloca e zera as variáveis locais
+  writeFunction(functionName, nVars) {
+    if (!functionName) throw new Error('function precisa de um nome');
+    if (!Number.isInteger(nVars) || nVars < 0) {
+      throw new Error(`function ${functionName}: nVars inválido (${nVars})`);
+    }
+    this.currentFunction = functionName;
+    this.#comment(`function ${functionName} ${nVars}`);
+    this.#emit(`(${functionName})`);
+    for (let i = 0; i < nVars; i++) {
+      this.#emit('@SP', 'A=M', 'M=0', '@SP', 'M=M+1');
+    }
+  }
+
+  // call f nArgs:
+  //   push retAddr              rótulo único: chamador$ret.i
+  //   push LCL, ARG, THIS, THAT salva o estado de quem chamou
+  //   ARG = SP - 5 - nArgs      ARG passa a apontar para o argument 0 de f
+  //   LCL = SP                  os locais de f começam aqui
+  //   goto f
+  //   (retAddr)                 o return volta para cá
+  writeCall(functionName, nArgs) {
+    if (!functionName) throw new Error('call precisa de um nome de função');
+    if (!Number.isInteger(nArgs) || nArgs < 0) {
+      throw new Error(`call ${functionName}: nArgs inválido (${nArgs})`);
+    }
+    const caller = this.currentFunction || 'Bootstrap';
+    const returnLabel = `${caller}$ret.${this.returnCount++}`;
+
+    this.#comment(`call ${functionName} ${nArgs}`);
+    this.#emit(`@${returnLabel}`, 'D=A');
+    this.#pushD();
+    for (const pointer of ['LCL', 'ARG', 'THIS', 'THAT']) {
+      this.#emit(`@${pointer}`, 'D=M');
+      this.#pushD();
+    }
+    this.#emit('@SP', 'D=M', `@${5 + nArgs}`, 'D=D-A', '@ARG', 'M=D'); // ARG = SP-5-nArgs
+    this.#emit('@SP', 'D=M', '@LCL', 'M=D');                            // LCL = SP
+    this.#emit(`@${functionName}`, '0;JMP');
+    this.#emit(`(${returnLabel})`);
+  }
+
+  // return:
+  //   endFrame = LCL                 (R13)
+  //   retAddr  = *(endFrame - 5)     (R14) — ANTES de escrever em *ARG, porque
+  //                                  com 0 argumentos *ARG é o próprio retAddr
+  //   *ARG = pop()                   valor de retorno no lugar do argument 0
+  //   SP = ARG + 1
+  //   THAT, THIS, ARG, LCL = *(endFrame - 1), -2, -3, -4
+  //   goto retAddr
+  writeReturn() {
+    this.#comment('return');
+    this.#emit('@LCL', 'D=M', '@R13', 'M=D');            // R13 = endFrame
+    this.#emit('@5', 'A=D-A', 'D=M', '@R14', 'M=D');     // R14 = retAddr
+    this.#popIntoD();
+    this.#emit('@ARG', 'A=M', 'M=D');                    // *ARG = valor de retorno
+    this.#emit('@ARG', 'D=M+1', '@SP', 'M=D');           // SP = ARG + 1
+    for (const pointer of ['THAT', 'THIS', 'ARG', 'LCL']) {
+      this.#emit('@R13', 'AM=M-1', 'D=M', `@${pointer}`, 'M=D'); // endFrame-1..-4
+    }
+    this.#emit('@R14', 'A=M', '0;JMP');                  // goto retAddr
   }
 
   close() {
@@ -136,6 +204,6 @@ export class CodeWriter {
   }
 
   #emit(...instructions) {
-    this.lines.push(...instructions);
+    this.lines.push(...instructions);git add .
   }
 }

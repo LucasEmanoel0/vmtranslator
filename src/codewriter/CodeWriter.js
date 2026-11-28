@@ -82,6 +82,18 @@ export class CodeWriter {
     }
   }
 
+  // Bootstrap: código que roda antes de tudo quando o programa tem Sys.vm.
+  //   SP = 256
+  //   call Sys.init 0   (um call completo, não só um goto: deixa
+  //                      SP = 261, LCL = 261 e ARG = 256, que os testes conferem)
+  // O main chama isto uma vez, antes do primeiro arquivo, só para diretórios
+  // que contenham Sys.vm.
+  writeInit() {
+    this.#comment('bootstrap');
+    this.#emit('@256', 'D=A', '@SP', 'M=D');
+    this.writeCall('Sys.init', 0);
+  }
+
   // call f nArgs:
   //   push retAddr              rótulo único: chamador$ret.i
   //   push LCL, ARG, THIS, THAT salva o estado de quem chamou

@@ -7,7 +7,7 @@ Tradutor da linguagem VM do Nand2Tetris para Assembly Hack (Projects 07 e 08).
 | Nome | Matrícula |
 |---|---|
 | Lucas Emanoel Amaral Gomes | 20250071250 |
-| José Augusto Santos Lopes | _(matrícula)_ |
+| José Augusto Santos Lopes |  |
 
 ## Linguagem
 

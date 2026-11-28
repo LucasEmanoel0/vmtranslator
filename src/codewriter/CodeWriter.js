@@ -19,6 +19,9 @@ export class CodeWriter {
     this.lines = [];
     this.fileName = '';
     this.labelCount = 0;
+    // Função VM sendo traduzida agora: prefixo dos rótulos (f$LOOP) e dos
+    // endereços de retorno (f$ret.i). Atualizada em writeFunction.
+    this.currentFunction = '';
   }
 
   setFileName(vmFilePath) {
@@ -44,6 +47,22 @@ export class CodeWriter {
 
   writeArithmetic(command) {
     this.#emit(...translateArithmetic(command, () => this.#nextLabel('CMP')));
+  }
+
+  // function f nVars:
+  //   (f)              rótulo de entrada, para onde o call salta
+  //   push 0 (nVars×)  aloca e zera as variáveis locais
+  writeFunction(functionName, nVars) {
+    if (!functionName) throw new Error('function precisa de um nome');
+    if (!Number.isInteger(nVars) || nVars < 0) {
+      throw new Error(`function ${functionName}: nVars inválido (${nVars})`);
+    }
+    this.currentFunction = functionName;
+    this.#comment(`function ${functionName} ${nVars}`);
+    this.#emit(`(${functionName})`);
+    for (let i = 0; i < nVars; i++) {
+      this.#emit('@SP', 'A=M', 'M=0', '@SP', 'M=M+1');
+    }
   }
 
   close() {

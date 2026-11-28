@@ -4,7 +4,7 @@ import { extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Parser } from '../parser/Parser.js';
 import { CodeWriter } from '../codewriter/CodeWriter.js';
-import { C_ARITHMETIC, C_PUSH, C_POP, C_FUNCTION, C_RETURN } from '../parser/commandTypes.js';
+import { C_ARITHMETIC, C_PUSH, C_POP, C_FUNCTION, C_RETURN, C_CALL } from '../parser/commandTypes.js';
 
 export function translateFile(vmPath, writer) {
   const parser = new Parser(readFileSync(vmPath, 'utf8'));
@@ -24,6 +24,9 @@ export function translateFile(vmPath, writer) {
         break;
       case C_FUNCTION:
         writer.writeFunction(parser.arg1(), parser.arg2());
+        break;
+      case C_CALL:
+        writer.writeCall(parser.arg1(), parser.arg2());
         break;
       case C_RETURN:
         writer.writeReturn();

@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { C_PUSH, C_POP } from '../parser/commandTypes.js';
+import { translateArithmetic } from './arithmetic.js';
 
 const BASE_POINTERS = {
   local: 'LCL',
@@ -42,7 +43,7 @@ export class CodeWriter {
   }
 
   writeArithmetic(command) {
-    throw new Error(`writeArithmetic('${command}'): não implementado (Augusto)`);
+    this.#emit(...translateArithmetic(command, () => this.#nextLabel('CMP')));
   }
 
   close() {

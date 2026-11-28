@@ -2,6 +2,13 @@ import { writeFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { C_PUSH, C_POP } from '../parser/commandTypes.js';
 
+const BASE_POINTERS = {
+  local: 'LCL',
+  argument: 'ARG',
+  this: 'THIS',
+  that: 'THAT',
+};
+
 export class CodeWriter {
   constructor(outputPath) {
     this.outputPath = outputPath;
@@ -24,7 +31,8 @@ export class CodeWriter {
       this.#loadSegmentValueIntoD(segment, index);
       this.#pushD();
     } else if (command === C_POP) {
-      throw new Error(`pop ${segment}: ainda não implementado`);
+      this.#comment(`pop ${segment} ${index}`);
+      this.#popIntoSegment(segment, index);
     } else {
       throw new Error(`writePushPop recebeu um comando que não é push/pop: ${command}`);
     }
@@ -45,6 +53,8 @@ export class CodeWriter {
   #loadSegmentValueIntoD(segment, index) {
     if (segment === 'constant') {
       this.#emit(`@${index}`, 'D=A');
+    } else if (segment in BASE_POINTERS) {
+      this.#emit(`@${index}`, 'D=A', `@${BASE_POINTERS[segment]}`, 'A=D+M', 'D=M');
     } else {
       throw new Error(`push ${segment}: ainda não implementado`);
     }
@@ -52,6 +62,24 @@ export class CodeWriter {
 
   #pushD() {
     this.#emit('@SP', 'A=M', 'M=D', '@SP', 'M=M+1');
+  }
+
+  #popIntoSegment(segment, index) {
+    if (segment === 'constant') {
+      throw new Error('Não existe pop constant');
+    }
+
+    if (segment in BASE_POINTERS) {
+      this.#emit(`@${index}`, 'D=A', `@${BASE_POINTERS[segment]}`, 'D=D+M', '@R13', 'M=D');
+      this.#popIntoD();
+      this.#emit('@R13', 'A=M', 'M=D');
+    } else {
+      throw new Error(`pop ${segment}: ainda não implementado`);
+    }
+  }
+
+  #popIntoD() {
+    this.#emit('@SP', 'AM=M-1', 'D=M');
   }
 
   #nextLabel(prefix = 'LABEL') {

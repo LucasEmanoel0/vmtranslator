@@ -7,7 +7,7 @@ Tradutor da linguagem VM do Nand2Tetris para Assembly Hack (Projects 07 e 08).
 | Nome | Matrícula |
 |---|---|
 | Lucas Emanoel Amaral Gomes | 20250071250 |
-| José Augusto Santos Lopes |  |
+| José Augusto Santos Lopes | 20260060115 |
 
 ## Linguagem
 
@@ -71,9 +71,11 @@ Executados no CPU Emulator do Nand2Tetris.
 | 08 | BasicLoop | ✅ Passou |
 | 08 | FibonacciSeries | ✅ Passou |
 | 08 | SimpleFunction | ✅ Passou |
-| 08 | NestedCall | ⏳ |
-| 08 | FibonacciElement | ⏳ |
-| 08 | StaticsTest | ⏳ |
+| 08 | NestedCall | ✅ Passou |
+| 08 | FibonacciElement | ✅ Passou |
+| 08 | StaticsTest | ✅ Passou |
+
+São 57 testes unitários (Parser, aritmética, push/pop, desvios, funções, bootstrap e tradução de pastas).
 
 ## Vídeo
 

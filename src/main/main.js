@@ -4,7 +4,7 @@ import { extname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Parser } from '../parser/Parser.js';
 import { CodeWriter } from '../codewriter/CodeWriter.js';
-import { C_ARITHMETIC, C_PUSH, C_POP } from '../parser/commandTypes.js';
+import { C_ARITHMETIC, C_PUSH, C_POP, C_LABEL, C_GOTO, C_IF } from '../parser/commandTypes.js';
 
 export function translateFile(vmPath, writer) {
   const parser = new Parser(readFileSync(vmPath, 'utf8'));
@@ -21,6 +21,15 @@ export function translateFile(vmPath, writer) {
       case C_PUSH:
       case C_POP:
         writer.writePushPop(type, parser.arg1(), parser.arg2());
+        break;
+      case C_LABEL:
+        writer.writeLabel(parser.arg1());
+        break;
+      case C_GOTO:
+        writer.writeGoto(parser.arg1());
+        break;
+      case C_IF:
+        writer.writeIf(parser.arg1());
         break;
       default:
         throw new Error(`Comando ainda não suportado: ${type}`);

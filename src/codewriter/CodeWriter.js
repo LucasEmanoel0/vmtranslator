@@ -19,6 +19,7 @@ export class CodeWriter {
     this.lines = [];
     this.fileName = '';
     this.labelCount = 0;
+    this.currentFunction = '';
   }
 
   setFileName(vmFilePath) {
@@ -44,6 +45,22 @@ export class CodeWriter {
 
   writeArithmetic(command) {
     this.#emit(...translateArithmetic(command, () => this.#nextLabel('CMP')));
+  }
+
+  writeLabel(label) {
+    this.#comment(`label ${label}`);
+    this.#emit(`(${this.#scopedLabel(label)})`);
+  }
+
+  writeGoto(label) {
+    this.#comment(`goto ${label}`);
+    this.#emit(`@${this.#scopedLabel(label)}`, '0;JMP');
+  }
+
+  writeIf(label) {
+    this.#comment(`if-goto ${label}`);
+    this.#popIntoD();
+    this.#emit(`@${this.#scopedLabel(label)}`, 'D;JNE');
   }
 
   close() {
@@ -101,6 +118,13 @@ export class CodeWriter {
       default:
         throw new Error(`Segmento desconhecido: ${segment}`);
     }
+  }
+
+  #scopedLabel(label) {
+    if (!/^[A-Za-z_.:][A-Za-z0-9_.:]*$/.test(label)) {
+      throw new Error(`Nome de rótulo inválido: ${label}`);
+    }
+    return this.currentFunction ? `${this.currentFunction}$${label}` : label;
   }
 
   #nextLabel(prefix = 'LABEL') {

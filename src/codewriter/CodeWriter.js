@@ -65,6 +65,27 @@ export class CodeWriter {
     }
   }
 
+  // return:
+  //   endFrame = LCL                 (R13)
+  //   retAddr  = *(endFrame - 5)     (R14) — ANTES de escrever em *ARG, porque
+  //                                  com 0 argumentos *ARG é o próprio retAddr
+  //   *ARG = pop()                   valor de retorno no lugar do argument 0
+  //   SP = ARG + 1
+  //   THAT, THIS, ARG, LCL = *(endFrame - 1), -2, -3, -4
+  //   goto retAddr
+  writeReturn() {
+    this.#comment('return');
+    this.#emit('@LCL', 'D=M', '@R13', 'M=D');            // R13 = endFrame
+    this.#emit('@5', 'A=D-A', 'D=M', '@R14', 'M=D');     // R14 = retAddr
+    this.#popIntoD();
+    this.#emit('@ARG', 'A=M', 'M=D');                    // *ARG = valor de retorno
+    this.#emit('@ARG', 'D=M+1', '@SP', 'M=D');           // SP = ARG + 1
+    for (const pointer of ['THAT', 'THIS', 'ARG', 'LCL']) {
+      this.#emit('@R13', 'AM=M-1', 'D=M', `@${pointer}`, 'M=D'); // endFrame-1..-4
+    }
+    this.#emit('@R14', 'A=M', '0;JMP');                  // goto retAddr
+  }
+
   close() {
     writeFileSync(this.outputPath, this.toString());
   }

@@ -9,6 +9,9 @@ const BASE_POINTERS = {
   that: 'THAT',
 };
 
+const TEMP_BASE = 5;
+const TEMP_SIZE = 8;
+
 export class CodeWriter {
   constructor(outputPath) {
     this.outputPath = outputPath;
@@ -56,7 +59,7 @@ export class CodeWriter {
     } else if (segment in BASE_POINTERS) {
       this.#emit(`@${index}`, 'D=A', `@${BASE_POINTERS[segment]}`, 'A=D+M', 'D=M');
     } else {
-      throw new Error(`push ${segment}: ainda não implementado`);
+      this.#emit(`@${this.#fixedAddress(segment, index)}`, 'D=M');
     }
   }
 
@@ -74,12 +77,29 @@ export class CodeWriter {
       this.#popIntoD();
       this.#emit('@R13', 'A=M', 'M=D');
     } else {
-      throw new Error(`pop ${segment}: ainda não implementado`);
+      this.#popIntoD();
+      this.#emit(`@${this.#fixedAddress(segment, index)}`, 'M=D');
     }
   }
 
   #popIntoD() {
     this.#emit('@SP', 'AM=M-1', 'D=M');
+  }
+
+  #fixedAddress(segment, index) {
+    switch (segment) {
+      case 'temp':
+        if (index >= TEMP_SIZE) throw new Error(`temp vai de 0 a 7, recebeu ${index}`);
+        return TEMP_BASE + index;
+      case 'pointer':
+        if (index > 1) throw new Error(`pointer só aceita 0 ou 1, recebeu ${index}`);
+        return index === 0 ? 'THIS' : 'THAT';
+      case 'static':
+        if (!this.fileName) throw new Error('Chame setFileName antes de usar static');
+        return `${this.fileName}.${index}`;
+      default:
+        throw new Error(`Segmento desconhecido: ${segment}`);
+    }
   }
 
   #nextLabel(prefix = 'LABEL') {

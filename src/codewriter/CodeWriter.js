@@ -204,6 +204,6 @@ export class CodeWriter {
   }
 
   #emit(...instructions) {
-    this.lines.push(...instructions);git add .
+    this.lines.push(...instructions);
   }
 }

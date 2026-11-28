@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, statSync } from 'node:fs';
-import { extname, resolve } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { basename, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Parser } from '../parser/Parser.js';
 import { CodeWriter } from '../codewriter/CodeWriter.js';
@@ -48,6 +48,42 @@ export function translateFile(vmPath, writer) {
   }
 }
 
+export function vmFilesIn(dirPath) {
+  return readdirSync(dirPath)
+    .filter((name) => extname(name) === '.vm')
+    .sort()
+    .map((name) => join(dirPath, name));
+}
+
+export function translateDirectory(dirPath) {
+  const dir = resolve(dirPath);
+  const files = vmFilesIn(dir);
+  if (files.length === 0) {
+    throw new Error(`Nenhum arquivo .vm em ${dirPath}`);
+  }
+
+  const writer = new CodeWriter(join(dir, `${basename(dir)}.asm`));
+  if (files.some((file) => basename(file) === 'Sys.vm')) {
+    if (typeof writer.writeInit !== 'function') {
+      throw new Error('A pasta tem Sys.vm, mas o bootstrap (writeInit) ainda não existe');
+    }
+    writer.writeInit();
+  }
+  for (const file of files) {
+    translateFile(file, writer);
+  }
+  return writer;
+}
+
+export function translateSingleFile(vmPath) {
+  if (extname(vmPath) !== '.vm') {
+    throw new Error(`O arquivo precisa terminar em .vm: ${vmPath}`);
+  }
+  const writer = new CodeWriter(vmPath.slice(0, -'.vm'.length) + '.asm');
+  translateFile(vmPath, writer);
+  return writer;
+}
+
 function main(args) {
   const input = args[0];
   if (!input) {
@@ -63,26 +99,15 @@ function main(args) {
     process.exit(1);
   }
 
-  if (stats.isDirectory()) {
-    console.error('Tradução de diretórios ainda não implementada (Parte 2).');
-    process.exit(1);
-  }
-
-  if (extname(input) !== '.vm') {
-    console.error(`O arquivo precisa terminar em .vm: ${input}`);
-    process.exit(1);
-  }
-
-  const outputPath = input.slice(0, -'.vm'.length) + '.asm';
-  const writer = new CodeWriter(outputPath);
+  let writer;
   try {
-    translateFile(input, writer);
+    writer = stats.isDirectory() ? translateDirectory(input) : translateSingleFile(input);
   } catch (err) {
     console.error(`Erro ao traduzir ${input}: ${err.message}`);
     process.exit(1);
   }
   writer.close();
-  console.log(`Gerado: ${outputPath}`);
+  console.log(`Gerado: ${writer.outputPath}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
